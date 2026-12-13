@@ -237,7 +237,7 @@ blueprint:
           selector:
             select:
               options:
-                - label: Off
+                - label: "Off"
                   value: "off"
                 - label: Silence speakers only (phones still alert)
                   value: speakers
