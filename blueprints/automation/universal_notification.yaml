@@ -237,7 +237,7 @@ blueprint:
           selector:
             select:
               options:
-                - label: "Off"
+                - label: No quiet hours
                   value: "off"
                 - label: Silence speakers only (phones still alert)
                   value: speakers
