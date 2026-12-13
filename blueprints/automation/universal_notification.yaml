@@ -1,0 +1,515 @@
+blueprint:
+  name: Universal Notification
+  author: Ryan
+  description: >
+    One template for every alert in the house.
+
+    Pick the entities to watch, pick who gets told (phones, Alexa, HA voice
+    speakers), and pick the options. Supports camera snapshots, quiet hours,
+    cooldown, an on/off toggle, presence and "only if" checks, number
+    thresholds, alert priority, and a Snooze button on the phone alert.
+
+    Message placeholders you can type in Title and Message:
+    {{ name }} = entity name, {{ state }} = new state in plain words (Open, On, Locked),
+    {{ value }} = raw value with unit (72 °F), {{ previous }} = previous state,
+    {{ area }} = area name, {{ time }} = time of the alert (7:42 PM).
+  source_url: https://github.com/night-owl-018/ha-blueprints/blob/main/blueprints/automation/universal_notification.yaml
+  domain: automation
+  input:
+    watch:
+      name: 1. What to watch
+      icon: mdi:eye
+      input:
+        entities:
+          name: Entities
+          description: Doors, windows, motion, locks, leak sensors, batteries, cameras, anything.
+          selector:
+            entity:
+              multiple: true
+        to_states:
+          name: Only when it changes to (optional)
+          description: >
+            Comma separated. Raw or plain words both work, e.g. "on, open" or
+            "unlocked" or "Detected". Leave blank for any change.
+          default: ""
+          selector:
+            text:
+        from_states:
+          name: Only when it changes from (optional)
+          description: Comma separated. Leave blank for any previous state.
+          default: ""
+          selector:
+            text:
+        above:
+          name: Number goes above (optional)
+          description: For number sensors. Alerts once when the value crosses above this.
+          default: ""
+          selector:
+            text:
+              type: number
+        below:
+          name: Number goes below (optional)
+          description: For number sensors like battery %. Alerts once when the value crosses below this.
+          default: ""
+          selector:
+            text:
+              type: number
+        hold_for:
+          name: Must stay that way for
+          description: Ignore quick blips. 0 = alert right away.
+          default:
+            hours: 0
+            minutes: 0
+            seconds: 0
+          selector:
+            duration:
+
+    message:
+      name: 2. Message
+      icon: mdi:message-text
+      input:
+        title:
+          name: Title
+          default: "{{ name }}"
+          selector:
+            text:
+        message:
+          name: Message
+          default: "{{ name }} is {{ state }}"
+          selector:
+            text:
+              multiline: true
+        speaker_message:
+          name: Speaker message (optional)
+          description: What the speakers say. Leave blank to use the Message.
+          default: ""
+          selector:
+            text:
+
+    phones:
+      name: 3. Phones
+      icon: mdi:cellphone
+      input:
+        phone_targets:
+          name: Send to
+          description: Pick any, or type another notify action.
+          default: []
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              options:
+                - label: Nighthawk 14
+                  value: notify.mobile_app_nighthawk_14
+                - label: iPhone Graphite
+                  value: notify.mobile_app_iphone_graphite
+                - label: All phones (script)
+                  value: script.notify_all_phones
+                - label: Default notify
+                  value: notify.notify
+        priority:
+          name: Priority
+          default: normal
+          selector:
+            select:
+              options:
+                - label: Normal
+                  value: normal
+                - label: Time sensitive (breaks through Focus on iPhone, high priority on Android)
+                  value: time_sensitive
+                - label: Critical (plays sound even on silent; leaks, alarm, smoke)
+                  value: critical
+        snapshot:
+          name: Camera snapshot (optional)
+          description: Adds a picture from a camera or image entity.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain:
+                    - camera
+                    - image
+        tap_url:
+          name: Open when tapped (optional)
+          description: e.g. /lovelace/cameras
+          default: ""
+          selector:
+            text:
+        replace_previous:
+          name: Replace the previous alert from the same entity
+          description: New alerts replace old ones instead of stacking.
+          default: true
+          selector:
+            boolean:
+
+    speakers:
+      name: 4. Speakers
+      icon: mdi:speaker
+      input:
+        alexa_targets:
+          name: Alexa speakers
+          default: []
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              options:
+                - label: Loft
+                  value: notify.alexa_media_loft
+                - label: Echo Show
+                  value: notify.alexa_media_echo_show
+                - label: Main Bed Clock
+                  value: notify.alexa_media_main_bed_clock
+                - label: Garage
+                  value: notify.alexa_media_garage
+                - label: Master Bedroom
+                  value: notify.alexa_media_master_s_bedroom
+        alexa_type:
+          name: Alexa style
+          default: announce
+          selector:
+            select:
+              options:
+                - label: Announce (chime first)
+                  value: announce
+                - label: Speak (no chime)
+                  value: tts
+        satellites:
+          name: HA voice speakers
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: assist_satellite
+        preannounce:
+          name: Chime before voice speaker message
+          default: true
+          selector:
+            boolean:
+
+    rules:
+      name: 5. Rules
+      icon: mdi:tune
+      collapsed: true
+      input:
+        enable_toggle:
+          name: On/off toggle (optional)
+          description: An input_boolean. When it's off, this alert is muted.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: input_boolean
+        system_ready:
+          name: Wait for system ready
+          description: Skip alerts in the first 5 min after a restart (uses input_boolean.system_ready).
+          default: true
+          selector:
+            boolean:
+        presence:
+          name: Who must be home
+          default: always
+          selector:
+            select:
+              options:
+                - label: Always alert
+                  value: always
+                - label: Only when someone is home
+                  value: home
+                - label: Only when nobody is home
+                  value: away
+        only_if_entity:
+          name: Only if this entity... (optional)
+          description: Example, the alarm panel.
+          default: ""
+          selector:
+            entity:
+        only_if_states:
+          name: ...is in one of these states
+          description: Comma separated, e.g. "armed_home, armed_away".
+          default: ""
+          selector:
+            text:
+        quiet_mode:
+          name: Quiet hours
+          default: "off"
+          selector:
+            select:
+              options:
+                - label: Off
+                  value: "off"
+                - label: Silence speakers only (phones still alert)
+                  value: speakers
+                - label: Skip everything
+                  value: skip_all
+        quiet_start:
+          name: Quiet hours start
+          default: "22:00:00"
+          selector:
+            time:
+        quiet_end:
+          name: Quiet hours end
+          default: "07:00:00"
+          selector:
+            time:
+        cooldown:
+          name: Cooldown
+          description: Minimum time between alerts from this automation. 0 = no cooldown.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 3600
+              step: 30
+              unit_of_measurement: seconds
+              mode: slider
+        snooze_helper:
+          name: Snooze helper (optional)
+          description: >
+            An input_datetime with date AND time. When set, the phone alert gets
+            a "Snooze" button that mutes this alert for the time below.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: input_datetime
+        snooze_minutes:
+          name: Snooze length
+          default: 60
+          selector:
+            number:
+              min: 5
+              max: 720
+              step: 5
+              unit_of_measurement: minutes
+        dashboard_note:
+          name: Also add a notification in HA (bell icon)
+          default: false
+          selector:
+            boolean:
+
+mode: parallel
+max: 20
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    id: watch
+    entity_id: !input entities
+    for: !input hold_for
+    not_from:
+      - unknown
+      - unavailable
+    not_to:
+      - unknown
+      - unavailable
+  - trigger: event
+    id: snooze
+    event_type: mobile_app_notification_action
+
+variables:
+  # inputs
+  to_text: !input to_states
+  from_text: !input from_states
+  above: !input above
+  below: !input below
+  title_in: !input title
+  message_in: !input message
+  speaker_in: !input speaker_message
+  phone_targets: !input phone_targets
+  priority: !input priority
+  snapshot: !input snapshot
+  tap_url: !input tap_url
+  replace_previous: !input replace_previous
+  alexa_targets: !input alexa_targets
+  alexa_type: !input alexa_type
+  satellites: !input satellites
+  preannounce: !input preannounce
+  enable_toggle: !input enable_toggle
+  use_system_ready: !input system_ready
+  presence: !input presence
+  only_if_entity: !input only_if_entity
+  only_if_text: !input only_if_states
+  quiet_mode: !input quiet_mode
+  quiet_start: !input quiet_start
+  quiet_end: !input quiet_end
+  cooldown: !input cooldown
+  snooze_helper: !input snooze_helper
+  snooze_minutes: !input snooze_minutes
+  dashboard_note: !input dashboard_note
+
+  # helpers
+  is_watch: "{{ trigger.id == 'watch' }}"
+  snooze_action: "SNOOZE_{{ this.entity_id | replace('.', '_') | upper }}"
+  to_list: "{{ to_text.split(',') | map('trim') | map('lower') | reject('eq', '') | list }}"
+  from_list: "{{ from_text.split(',') | map('trim') | map('lower') | reject('eq', '') | list }}"
+  only_if_list: "{{ only_if_text.split(',') | map('trim') | map('lower') | reject('eq', '') | list }}"
+  in_quiet: >
+    {% set n = now().strftime('%H:%M:%S') %}
+    {% if quiet_start < quiet_end %}{{ quiet_start <= n < quiet_end }}
+    {% else %}{{ n >= quiet_start or n < quiet_end }}{% endif %}
+
+  # placeholders for title and message
+  entity: "{{ trigger.entity_id if is_watch else '' }}"
+  name: "{{ trigger.to_state.name if is_watch else '' }}"
+  state: "{{ state_translated(trigger.entity_id) if is_watch else '' }}"
+  previous: "{{ trigger.from_state.state if is_watch else '' }}"
+  value: >
+    {% if is_watch %}{{ trigger.to_state.state }}{% set u = trigger.to_state.attributes.unit_of_measurement %}{{ ' ' ~ u if u else '' }}{% endif %}
+  area: "{{ (area_name(trigger.entity_id) or '') if is_watch else '' }}"
+  time: "{{ now().strftime('%-I:%M %p') }}"
+
+  # final text
+  title_out: "{{ title_in }}"
+  message_out: "{{ message_in }}"
+  speaker_out: "{{ speaker_in if speaker_in | trim != '' else message_in }}"
+
+  # phone payload
+  image_url: >
+    {% if snapshot in ['', none] %}{{ '' }}
+    {% elif snapshot.startswith('image.') %}{{ state_attr(snapshot, 'entity_picture') or '' }}
+    {% else %}/api/camera_proxy/{{ snapshot }}{% endif %}
+  phone_data: >
+    {% if priority == 'critical' %}
+      {% set push = {'interruption-level': 'critical', 'sound': {'name': 'default', 'critical': 1, 'volume': 1.0}} %}
+    {% elif priority == 'time_sensitive' %}
+      {% set push = {'interruption-level': 'time-sensitive'} %}
+    {% else %}
+      {% set push = {'interruption-level': 'active'} %}
+    {% endif %}
+    {% set d = {'push': push, 'group': this.entity_id} %}
+    {% if replace_previous %}{% set d = dict(d, tag=(this.entity_id ~ '_' ~ entity) | replace('.', '_')) %}{% endif %}
+    {% if image_url %}{% set d = dict(d, image=image_url) %}{% endif %}
+    {% if tap_url %}{% set d = dict(d, url=tap_url, clickAction=tap_url) %}{% endif %}
+    {% if priority != 'normal' %}{% set d = dict(d, priority='high', ttl=0) %}{% endif %}
+    {% if priority == 'critical' %}{% set d = dict(d, channel='alarm_stream') %}{% endif %}
+    {% if snooze_helper not in ['', none] %}
+      {% set d = dict(d, actions=[{'action': snooze_action, 'title': 'Snooze ' ~ (snooze_minutes | int) ~ ' min'}]) %}
+    {% endif %}
+    {{ d }}
+
+conditions:
+  - condition: or
+    conditions:
+      # Snooze button pressed on one of this automation's alerts
+      - condition: template
+        value_template: >
+          {{ trigger.id == 'snooze' and snooze_helper not in ['', none]
+             and trigger.event.data.action == snooze_action }}
+      # Normal alert: every rule must pass
+      - condition: and
+        conditions:
+          - condition: template
+            alias: Real state change, not just an attribute update
+            value_template: "{{ is_watch and trigger.from_state.state != trigger.to_state.state }}"
+          - condition: template
+            alias: Matches "changes to"
+            value_template: >
+              {{ to_list | count == 0 or trigger.to_state.state | lower in to_list
+                 or state | lower in to_list }}
+          - condition: template
+            alias: Matches "changes from"
+            value_template: "{{ from_list | count == 0 or trigger.from_state.state | lower in from_list }}"
+          - condition: template
+            alias: Crossed above
+            value_template: >
+              {% set n, o = trigger.to_state.state, trigger.from_state.state %}
+              {{ above | string | trim == '' or (is_number(n) and n | float > above | float
+                 and (not is_number(o) or o | float <= above | float)) }}
+          - condition: template
+            alias: Crossed below
+            value_template: >
+              {% set n, o = trigger.to_state.state, trigger.from_state.state %}
+              {{ below | string | trim == '' or (is_number(n) and n | float < below | float
+                 and (not is_number(o) or o | float >= below | float)) }}
+          - condition: template
+            alias: On/off toggle is on
+            value_template: "{{ enable_toggle in ['', none] or is_state(enable_toggle, 'on') }}"
+          - condition: template
+            alias: System ready
+            value_template: >
+              {{ not use_system_ready or states('input_boolean.system_ready') in ['on', 'unknown'] }}
+          - condition: template
+            alias: Presence
+            value_template: >
+              {% set p = states('zone.home') | int(0) %}
+              {{ presence == 'always' or (presence == 'home' and p > 0) or (presence == 'away' and p == 0) }}
+          - condition: template
+            alias: Only if entity state
+            value_template: >
+              {{ only_if_entity in ['', none] or only_if_list | count == 0
+                 or states(only_if_entity) | lower in only_if_list }}
+          - condition: template
+            alias: Quiet hours (skip everything)
+            value_template: "{{ quiet_mode != 'skip_all' or not in_quiet }}"
+          - condition: template
+            alias: Cooldown
+            value_template: >
+              {% set last = this.attributes.last_triggered %}
+              {{ cooldown | int == 0 or last is none
+                 or (now() - last).total_seconds() > cooldown | int }}
+          - condition: template
+            alias: Not snoozed
+            value_template: >
+              {{ snooze_helper in ['', none]
+                 or state_attr(snooze_helper, 'timestamp') | float(0) < as_timestamp(now()) }}
+
+actions:
+  - choose:
+      - alias: Snooze button pressed
+        conditions:
+          - condition: template
+            value_template: "{{ trigger.id == 'snooze' }}"
+        sequence:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: "{{ snooze_helper }}"
+            data:
+              timestamp: "{{ as_timestamp(now()) + (snooze_minutes | int) * 60 }}"
+    default:
+      - parallel:
+          - alias: Phones
+            sequence:
+              - repeat:
+                  for_each: "{{ phone_targets }}"
+                  sequence:
+                    - action: "{{ repeat.item }}"
+                      continue_on_error: true
+                      data:
+                        title: "{{ title_out }}"
+                        message: "{{ message_out }}"
+                        data: "{{ phone_data }}"
+          - alias: Alexa
+            sequence:
+              - condition: template
+                value_template: "{{ alexa_targets | count > 0 and not (quiet_mode == 'speakers' and in_quiet) }}"
+              - repeat:
+                  for_each: "{{ alexa_targets }}"
+                  sequence:
+                    - action: "{{ repeat.item }}"
+                      continue_on_error: true
+                      data:
+                        message: "{{ speaker_out }}"
+                        data:
+                          type: "{{ alexa_type }}"
+          - alias: HA voice speakers
+            sequence:
+              - condition: template
+                value_template: "{{ satellites | count > 0 and not (quiet_mode == 'speakers' and in_quiet) }}"
+              - action: assist_satellite.announce
+                continue_on_error: true
+                target:
+                  entity_id: "{{ satellites }}"
+                data:
+                  message: "{{ speaker_out }}"
+                  preannounce: "{{ preannounce }}"
+          - alias: HA notification (bell)
+            sequence:
+              - condition: template
+                value_template: "{{ dashboard_note }}"
+              - action: persistent_notification.create
+                data:
+                  title: "{{ title_out }}"
+                  message: "{{ message_out }} ({{ time }})"
+                  notification_id: "{{ (this.entity_id ~ '_' ~ entity) | replace('.', '_') }}"
